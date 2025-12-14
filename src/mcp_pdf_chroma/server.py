@@ -2,6 +2,7 @@
 
 import logging
 import sys
+import json
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, Optional
@@ -25,9 +26,12 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
+# Call log file path
+CALL_LOG_FILE = Path("call_log.txt")
+
 
 class PDFChromaServer:
-    """MCP Server for PDF processing with ChromaDB."""
+    """MCP Server for PDF processing with semantic search via ChromaDB."""
     
     def __init__(self):
         """Initialize the server."""
@@ -39,10 +43,37 @@ class PDFChromaServer:
         self.pdf_processor = PDFProcessor()
         self.vector_db = ChromaDBManager()
         
+        # Initialize call log file
+        self._init_call_log()
+        
         # Register handlers
         self._register_handlers()
         
         logger.info("Server initialization complete")
+    
+    def _init_call_log(self):
+        """Initialize the call log file."""
+        if not CALL_LOG_FILE.exists():
+            with open(CALL_LOG_FILE, 'w') as f:
+                f.write(f"=== MCP PDF ChromaDB Server - Call Log ===\n")
+                f.write(f"Started: {datetime.utcnow().isoformat()}Z\n")
+                f.write("=" * 60 + "\n\n")
+    
+    def _log_call(self, action: str, details: Dict[str, Any]):
+        """Log a call to the call log file.
+        
+        Args:
+            action: Type of action (e.g., 'LOAD_PDF', 'SEARCH_TEXT')
+            details: Dictionary with action details
+        """
+        try:
+            with open(CALL_LOG_FILE, 'a') as f:
+                timestamp = datetime.utcnow().isoformat() + "Z"
+                f.write(f"\n[{timestamp}] {action}\n")
+                f.write(json.dumps(details, indent=2))
+                f.write("\n" + "-" * 60 + "\n")
+        except Exception as e:
+            logger.error(f"Failed to write to call log: {e}")
     
     def _register_handlers(self):
         """Register MCP server handlers."""
@@ -53,7 +84,7 @@ class PDFChromaServer:
             return [
                 Tool(
                     name="load_pdf",
-                    description="Load a PDF from URL, chunk it, and insert into ChromaDB with metadata",
+                    description="Load a PDF from URL, chunk it, and insert into ChromaDB with metadata for later search",
                     inputSchema={
                         "type": "object",
                         "properties": {
@@ -71,7 +102,7 @@ class PDFChromaServer:
                 ),
                 Tool(
                     name="search_text",
-                    description="Search for text in the vector database and return relevant fragments",
+                    description="Search for related content in the vector database and return relevant fragments (RAG)",
                     inputSchema={
                         "type": "object",
                         "properties": {
@@ -197,7 +228,8 @@ class PDFChromaServer:
         # Store metadata
         self.metadata_store.add(metadata)
         
-        return {
+        # Prepare result
+        result = {
             "filename": filename,
             "source_url": url,
             "filesize": file_size,
@@ -208,6 +240,15 @@ class PDFChromaServer:
             "status": "success",
             "message": f"Successfully loaded '{filename}' with {total_chunks} chunks from {total_pages} pages"
         }
+        
+        # Log the action
+        self._log_call("LOAD_PDF", {
+            "url": url,
+            "filename": filename,
+            "metadata": result
+        })
+        
+        return result
     
     async def _search_text(self, args: Dict[str, Any]) -> Dict[str, Any]:
         """Search for text in vector database.
@@ -225,13 +266,23 @@ class PDFChromaServer:
         # Perform search
         results = self.vector_db.search(query, top_k, filename)
         
-        return {
+        result = {
             "query": query,
             "top_k": top_k,
             "filename_filter": filename,
             "results": results,
             "count": len(results)
         }
+        
+        # Log the query
+        self._log_call("SEARCH_TEXT", {
+            "query": query,
+            "top_k": top_k,
+            "filename_filter": filename,
+            "results_count": len(results)
+        })
+        
+        return result
     
     async def _get_metadata(self, args: Dict[str, Any]) -> Dict[str, Any]:
         """Get metadata for a document.

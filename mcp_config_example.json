@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "pdf-chroma": {
+      "command": "/home/tom/mcp_pdf_chroma/start_server.sh",
+      "env": {
+        "CHROMA_DB_PATH": "./chroma_db",
+        "PDF_CACHE_DIR": "./pdf_cache",
+        "EMBEDDING_MODEL": "all-MiniLM-L6-v2",
+        "CHUNK_SIZE": "1000",
+        "CHUNK_OVERLAP": "200",
+        "MAX_PDF_SIZE_MB": "50"
+      }
+    }
+  }
+}

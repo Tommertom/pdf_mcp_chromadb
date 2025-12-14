@@ -5,6 +5,7 @@ __pycache__/
 
 # C extensions
 *.so
+.env
 
 # Distribution / packaging
 .Python
@@ -155,6 +156,9 @@ uploads/
 temp/
 *.pdf
 !example.pdf
+pdf_cache/
+metadata_store.json
+call_log.txt
 
 # Logs
 logs/

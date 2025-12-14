@@ -13,6 +13,7 @@ A Python-based Model Context Protocol (MCP) server that provides PDF document pr
 3. **MCP Server**: Exposes tools via the Model Context Protocol
 4. **Embedding Model**: Local embedding model (e.g., sentence-transformers)
 5. **Metadata Storage**: In-memory storage for document metadata (dictionary/cache)
+6. **Call Logging**: Automatic logging of all operations to `call_log.txt`
 
 ## Tools Specification
 
@@ -360,6 +361,64 @@ METADATA_PERSISTENCE_FILE=./metadata_store.json
 3. **Sandboxing**: Isolate PDF processing
 4. **Input Sanitization**: Validate all user inputs
 5. **Rate Limiting**: Prevent abuse of download functionality
+
+## Call Logging
+
+The server automatically logs all operations to `call_log.txt` for auditing and monitoring purposes.
+
+### Logged Operations
+
+1. **PDF Loading (LOAD_PDF)**
+   - Timestamp (UTC)
+   - URL and filename
+   - Complete metadata (filesize, pages, chunks, status)
+   - Example:
+     ```json
+     [2025-12-14T18:17:43.181758Z] LOAD_PDF
+     {
+       "url": "https://example.com/doc.pdf",
+       "filename": "my_document",
+       "metadata": {
+         "filesize": 2458624,
+         "filesize_mb": "2.34 MB",
+         "total_pages": 42,
+         "total_chunks": 156,
+         "created_at": "2025-12-14T18:17:43.181235Z",
+         "status": "success"
+       }
+     }
+     ```
+
+2. **Search Queries (SEARCH_TEXT)**
+   - Timestamp (UTC)
+   - Query text
+   - Top-k parameter
+   - Filename filter (if provided)
+   - Number of results returned
+   - Example:
+     ```json
+     [2025-12-14T18:17:43.239996Z] SEARCH_TEXT
+     {
+       "query": "attention mechanism",
+       "top_k": 5,
+       "filename_filter": "transformer_paper",
+       "results_count": 5
+     }
+     ```
+
+### Log File Format
+
+- **Location**: `./call_log.txt` (working directory)
+- **Format**: Timestamped JSON entries
+- **Encoding**: UTF-8
+- **Rotation**: Manual (no automatic rotation)
+
+### Use Cases
+
+- **Auditing**: Track which PDFs were processed and when
+- **Analytics**: Understand query patterns and user behavior
+- **Debugging**: Investigate issues with specific operations
+- **Compliance**: Maintain records of document access
 
 ## Future Enhancements
 
